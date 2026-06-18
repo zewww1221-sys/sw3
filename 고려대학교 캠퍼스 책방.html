@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>고려대학교 캠퍼스 책방 - 전공서적 직거래</title>
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        
+        :root {
+            --primary: #8A1538;
+            --primary-hover: #6B0F2A;
+            --secondary: #F3F4F6;
+            --text-dark: #1F2937;
+            --text-gray: #6B7280;
+            --bg-body: #E5E7EB;
+            --bg-app: #FFFFFF;
+            --border: #E5E7EB;
+            --danger: #EF4444;
+            --success: #10B981;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-dark);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #app {
+            max-width: 480px;
+            margin: 0 auto;
+            background-color: var(--bg-app);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0,0,0,0.05);
+            overflow: hidden; /* For fixed height layout */
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary), #B32446);
+            color: white;
+            padding: 20px 24px;
+            font-size: 1.3em;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 50;
+            box-shadow: 0 2px 10px rgba(79, 70, 229, 0.2);
+            flex-shrink: 0;
+        }
+
+        .tabs {
+            display: flex;
+            background: white;
+            z-index: 40;
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 16px 0;
+            background: none;
+            border: none;
+            font-size: 0.9em;
+            font-weight: 600;
+            color: var(--text-gray);
+            cursor: pointer;
+            position: relative;
+            transition: color 0.3s;
+        }
+
+        .tab-btn::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 3px;
+            background: var(--primary);
+            transition: width 0.3s ease;
+            border-radius: 3px 3px 0 0;
+        }
+
+        .tab-btn.active { color: var(--primary); }
+        .tab-btn.active::after { width: 100%; }
+
+        main { 
+            flex: 1; 
+            position: relative; 
+            overflow-y: auto; 
+            display: flex;
+            flex-direction: column;
+        }
+
+        .view {
+            display: none;
+            padding: 20px 24px;
+            animation: fadeIn 0.3s ease-out forwards;
+            flex: 1;
+        }
+
+        .view.active { display: block; }
+        
+        /* Flex views for chat room */
+        .view.flex-view.active { display: flex; flex-direction: column; padding: 0; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Forms & Inputs */
+        .search-container { position: relative; margin-bottom: 16px; }
+        .search-container input {
+            width: 100%; padding: 14px 16px 14px 40px;
+            border: 1px solid var(--border); border-radius: 12px;
+            font-size: 1em; background: var(--secondary); transition: all 0.2s;
+        }
+        .search-container input:focus {
+            background: white; border-color: var(--primary); outline: none;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+        .search-icon {
+            position: absolute; left: 14px; top: 50%;
+            transform: translateY(-50%); color: var(--text-gray);
+        }
+
+        .filters { display: flex; gap: 12px; margin-bottom: 24px; }
+        .filters select {
+            flex: 1; padding: 12px; border: 1px solid var(--border);
+            border-radius: 10px; font-size: 0.9em; background: white; color: var(--text-dark);
+            outline: none;
+        }
+        .filters select:focus { border-color: var(--primary); }
+
+        /* Cards */
+        .book-list { display: flex; flex-direction: column; gap: 16px; }
+        .card {
+            background: white; border: 1px solid var(--border); border-radius: 16px;
+            padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            transition: transform 0.2s, box-shadow 0.2s; cursor: pointer; position: relative;
+        }
+        .card:active { transform: scale(0.98); }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 12px; }
+        .card-title { font-size: 1.15em; font-weight: 700; line-height: 1.4; color: var(--text-dark); }
+        .card-price { font-size: 1.3em; font-weight: 800; color: var(--primary); margin: 12px 0; }
+        .card-meta { display: flex; align-items: center; gap: 8px; font-size: 0.85em; color: var(--text-gray); margin-bottom: 8px; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8em; font-weight: 600; }
+        .badge-상 { background: #DCFCE7; color: #166534; }
+        .badge-중 { background: #FEF9C3; color: #854D0E; }
+        .badge-하 { background: #F3F4F6; color: #374151; }
+
+        .status-badge { padding: 4px 8px; border-radius: 6px; font-size: 0.75em; font-weight: 700; white-space: nowrap; }
+        .status-판매중 { background: #DBEAFE; color: #1E40AF; }
+        .status-거래중 { background: #FFEDD5; color: #9A3412; }
+        .status-판매완료 { background: #F3F4F6; color: #6B7280; }
+
+        .my-sales-controls { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border); }
+        .my-sales-controls select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--secondary); font-weight: 600; }
+
+        /* Forms */
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 0.95em; color: var(--text-dark); }
+        .form-control { width: 100%; padding: 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 1em; transition: all 0.3s; background: #fff; }
+        .form-control:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        
+        .radio-group { display: flex; gap: 12px; }
+        .radio-option { flex: 1; position: relative; }
+        .radio-option input { position: absolute; opacity: 0; }
+        .radio-label { display: block; text-align: center; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-weight: 600; color: var(--text-gray); cursor: pointer; }
+        .radio-option input:checked + .radio-label { border-color: var(--primary); background: rgba(79, 70, 229, 0.05); color: var(--primary); }
+
+        .btn { width: 100%; padding: 16px; border-radius: 12px; font-size: 1.05em; font-weight: 700; border: none; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25); }
+        .btn-primary:active { transform: scale(0.98); background: var(--primary-hover); }
+        .btn-secondary { background: white; color: var(--primary); border: 1px solid var(--primary); }
+        .btn-secondary:active { background: var(--secondary); }
+
+        /* Detail View */
+        .detail-header { display: flex; align-items: center; margin-bottom: 24px; gap: 16px; }
+        .back-btn { background: none; border: none; font-size: 1.5em; color: var(--text-dark); cursor: pointer; padding: 5px; }
+        .detail-content { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); border: 1px solid var(--border); }
+        .detail-row { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
+        .detail-row:last-child { border-bottom: none; }
+        .detail-label { color: var(--text-gray); font-size: 0.9em; font-weight: 600; }
+        .detail-value { font-weight: 600; text-align: right; }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-gray); }
+        .empty-state-icon { font-size: 3em; margin-bottom: 16px; opacity: 0.5; }
+
+        /* Chat List & Room */
+        .chat-list-item { display: flex; align-items: center; padding: 16px; border-bottom: 1px solid var(--border); cursor: pointer; background: white; }
+        .chat-list-item:active { background: var(--secondary); }
+        .chat-avatar { width: 48px; height: 48px; border-radius: 24px; background: var(--secondary); display: flex; align-items: center; justify-content: center; font-size: 1.2em; margin-right: 16px; }
+        .chat-info { flex: 1; overflow: hidden; }
+        .chat-title { font-weight: 700; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-preview { font-size: 0.9em; color: var(--text-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .chat-messages { flex: 1; padding: 16px; overflow-y: auto; background: #abc1d1; display: flex; flex-direction: column; gap: 12px; }
+        .bubble { max-width: 75%; padding: 10px 14px; border-radius: 16px; font-size: 0.95em; line-height: 1.4; position: relative; word-break: break-word; }
+        .bubble-me { align-self: flex-end; background: #FAE100; border-bottom-right-radius: 4px; }
+        .bubble-other { align-self: flex-start; background: white; border-bottom-left-radius: 4px; }
+        .chat-time { font-size: 0.7em; color: rgba(0,0,0,0.4); margin-top: 4px; text-align: right; }
+        
+        .chat-input-area { padding: 12px 16px; background: white; border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center; }
+        .chat-input-area input { flex: 1; padding: 12px 16px; border-radius: 24px; border: 1px solid var(--border); background: var(--secondary); font-size: 1em; outline:none; }
+        .chat-input-area input:focus { border-color: var(--primary); }
+        .chat-input-area button { background: var(--primary); color: white; border: none; width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        
+        /* Auth specific */
+        .auth-container { max-width: 360px; margin: 40px auto; background: white; padding: 30px 24px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <header>
+        <div style="flex:1">고려대학교 캠퍼스 책방 🐯📚</div>
+        <div id="userInfo" style="display:none; font-size: 0.65em; font-weight:600; align-items:center; gap: 10px; background: rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 20px;">
+            <span id="userDisplay"></span>
+            <span style="cursor:pointer; opacity:0.8;" onclick="logout()">로그아웃</span>
+        </div>
+    </header>
+
+    <nav class="tabs" id="mainTabs" style="display:none;">
+        <button class="tab-btn active" data-target="home">전체 목록</button>
+        <button class="tab-btn" data-target="register">책 등록</button>
+        <button class="tab-btn" data-target="chat-list">채팅</button>
+        <button class="tab-btn" data-target="my-sales">내 판매</button>
+    </nav>
+
+    <main>
+        <!-- Login / Signup View -->
+        <section id="login-view" class="view active">
+            <div class="auth-container">
+                <h2 style="text-align:center; margin-bottom: 24px; color: var(--text-dark);">시작하기</h2>
+                <form id="authForm">
+                    <div class="form-group">
+                        <label>아이디 (학번 등)</label>
+                        <input type="text" id="authId" class="form-control" placeholder="아이디를 입력하세요" required>
+                    </div>
+                    <div class="form-group">
+                        <label>비밀번호</label>
+                        <input type="password" id="authPw" class="form-control" placeholder="비밀번호를 입력하세요" required>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="loginBtn" style="margin-bottom:12px;">로그인</button>
+                    <button type="button" class="btn btn-secondary" id="signupBtn">새로 회원가입</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Home View -->
+        <section id="home" class="view">
+            <div class="search-container">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" placeholder="찾고 싶은 책 제목을 검색해보세요">
+            </div>
+            <div class="filters">
+                <select id="filterCollege">
+                    <option value="">모든 단과대</option>
+                    <option value="대학원">대학원</option>
+                    <option value="경영대학">경영대학</option>
+                    <option value="문과대학">문과대학</option>
+                    <option value="생명과학대학">생명과학대학</option>
+                    <option value="정경대학">정경대학</option>
+                    <option value="이과대학">이과대학</option>
+                    <option value="공과대학">공과대학</option>
+                    <option value="의과대학">의과대학</option>
+                    <option value="사범대학">사범대학</option>
+                    <option value="간호대학">간호대학</option>
+                    <option value="정보대학">정보대학</option>
+                    <option value="보건과학대학">보건과학대학</option>
+                    <option value="디자인조형학부">디자인조형학부</option>
+                    <option value="국제대학">국제대학</option>
+                    <option value="미디어대학">미디어대학</option>
+                    <option value="자유전공학부">자유전공학부</option>
+                    <option value="스마트보안학부">스마트보안학부</option>
+                    <option value="심리학부">심리학부</option>
+                    <option value="스마트모빌리티학부">스마트모빌리티학부</option>
+                    <option value="학부대학">학부대학</option>
+                </select>
+                <select id="filterCondition">
+                    <option value="">모든 상태</option>
+                    <option value="상">상태: 상</option>
+                    <option value="중">상태: 중</option>
+                    <option value="하">상태: 하</option>
+                </select>
+            </div>
+            <div class="book-list" id="globalBookList"></div>
+        </section>
+
+        <!-- Register View -->
+        <section id="register" class="view">
+            <form id="registerForm">
+                <div class="form-group">
+                    <label>책 제목</label>
+                    <input type="text" id="regTitle" class="form-control" placeholder="예: 거시경제학 6판" required>
+                </div>
+                <div class="form-group">
+                    <label>소속 단과대</label>
+                    <select id="regCollege" class="form-control" required>
+                        <option value="" disabled selected>선택해주세요</option>
+                        <option value="대학원">대학원</option>
+                        <option value="경영대학">경영대학</option>
+                        <option value="문과대학">문과대학</option>
+                        <option value="생명과학대학">생명과학대학</option>
+                        <option value="정경대학">정경대학</option>
+                        <option value="이과대학">이과대학</option>
+                        <option value="공과대학">공과대학</option>
+                        <option value="의과대학">의과대학</option>
+                        <option value="사범대학">사범대학</option>
+                        <option value="간호대학">간호대학</option>
+                        <option value="정보대학">정보대학</option>
+                        <option value="보건과학대학">보건과학대학</option>
+                        <option value="디자인조형학부">디자인조형학부</option>
+                        <option value="국제대학">국제대학</option>
+                        <option value="미디어대학">미디어대학</option>
+                        <option value="자유전공학부">자유전공학부</option>
+                        <option value="스마트보안학부">스마트보안학부</option>
+                        <option value="심리학부">심리학부</option>
+                        <option value="스마트모빌리티학부">스마트모빌리티학부</option>
+                        <option value="학부대학">학부대학</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>판매 가격 (원)</label>
+                    <input type="number" id="regPrice" class="form-control" placeholder="예: 15000" required min="0">
+                </div>
+                <div class="form-group">
+                    <label>책 상태</label>
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" name="regCondition" id="cond_h" value="상" checked>
+                            <label class="radio-label" for="cond_h">상</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" name="regCondition" id="cond_m" value="중">
+                            <label class="radio-label" for="cond_m">중</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" name="regCondition" id="cond_l" value="하">
+                            <label class="radio-label" for="cond_l">하</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>거래 희망 장소</label>
+                    <input type="text" id="regLocation" class="form-control" placeholder="예: 백주년기념관 로비, SK미래관 1층" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top: 10px;">등록하기</button>
+            </form>
+        </section>
+
+        <!-- My Sales View -->
+        <section id="my-sales" class="view">
+            <div class="book-list" id="myBookList"></div>
+        </section>
+
+        <!-- Book Detail View -->
+        <section id="book-detail" class="view">
+            <div class="detail-header">
+                <button class="back-btn" id="backToHomeBtn">←</button>
+                <h2 style="font-size: 1.2em; flex:1;">상세 정보</h2>
+            </div>
+            <div id="bookDetailContent"></div>
+        </section>
+
+        <!-- Chat List View -->
+        <section id="chat-list" class="view" style="padding:0;">
+            <div id="chatRoomsContainer"></div>
+        </section>
+
+        <!-- Chat Room View -->
+        <section id="chat-room" class="view flex-view">
+            <div style="padding: 16px 20px; border-bottom:1px solid var(--border); background:white; display:flex; align-items:center; gap:12px; z-index:10; box-shadow: 0 2px 5px rgba(0,0,0,0.02);">
+                <button class="back-btn" id="backToChatListBtn" style="padding:0; margin:0;">←</button>
+                <div style="flex:1; overflow:hidden;">
+                    <div id="chatRoomTitle" style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+                    <div id="chatRoomSubtitle" style="font-size:0.8em; color:var(--text-gray);"></div>
+                </div>
+                <!-- Status control for seller -->
+                <div id="chatSellerControls"></div>
+            </div>
+            
+            <div class="chat-messages" id="chatMessages">
+                <!-- Bubbles -->
+            </div>
+            
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="메시지를 입력하세요" autocomplete="off">
+                <button id="sendChatBtn">🚀</button>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    // --- Data Models & Storage ---
+    let users = JSON.parse(localStorage.getItem('campus_users')) || [];
+    let currentUser = JSON.parse(localStorage.getItem('campus_currentUser')) || null;
+    let books = JSON.parse(localStorage.getItem('campus_books'));
+    let chats = JSON.parse(localStorage.getItem('campus_chats')) || [];
+
+    // Migrate old local storage data to the new locations and colleges
+    if (books && books.length > 0) {
+        let changed = false;
+        books.forEach(b => {
+            if (b.location === '사회대 16동 로비') { b.location = '정경대 후문'; changed = true; }
+            if (b.location === '공대 301동 매점 앞') { b.location = '하나스퀘어 1층'; changed = true; }
+            if (b.location === '중앙도서관 정문') { b.location = '백주년기념관 로비'; changed = true; }
+            
+            if (b.college === '사회대') { b.college = '정경대학'; changed = true; }
+            if (b.college === '공대') { b.college = '공과대학'; changed = true; }
+            if (b.college === '자연대') { b.college = '이과대학'; changed = true; }
+        });
+        if (changed) {
+            localStorage.setItem('campus_books', JSON.stringify(books));
+        }
+    }
+
+    // Mock initial books if empty
+    if (!books) {
+        books = [
+            { id: 'b1', title: '맨큐의 거시경제학 11판', college: '정경대학', price: 25000, condition: '상', location: '문과대학 서관 로비', status: '판매중', sellerId: 'admin', time: Date.now() },
+            { id: 'b2', title: '할리데이 일반물리학 12판', college: '이과대학', price: 18000, condition: '중', location: '정문 앞', status: '거래중', sellerId: 'admin', time: Date.now() - 3600000 }
+        ];
+        localStorage.setItem('campus_books', JSON.stringify(books));
+        
+        // Also create a dummy admin user
+        if(!users.find(u => u.username === 'admin')) {
+            users.push({ username: 'admin', password: '123' });
+            localStorage.setItem('campus_users', JSON.stringify(users));
+        }
+    }
+
+    function saveUsers() { localStorage.setItem('campus_users', JSON.stringify(users)); }
+    function saveCurrentUser() { localStorage.setItem('campus_currentUser', JSON.stringify(currentUser)); }
+    function saveBooks() { localStorage.setItem('campus_books', JSON.stringify(books)); }
+    function saveChats() { localStorage.setItem('campus_chats', JSON.stringify(chats)); }
+
+    // --- Core Navigation ---
+    const views = document.querySelectorAll('.view');
+    const tabBtns = document.querySelectorAll('.tab-btn');
+
+    function showView(viewId) {
+        views.forEach(v => v.classList.remove('active'));
+        tabBtns.forEach(btn => {
+            if(btn.dataset.target === viewId) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+        document.getElementById(viewId).classList.add('active');
+        
+        if (viewId === 'home') renderGlobalList();
+        if (viewId === 'my-sales') renderMyList();
+        if (viewId === 'chat-list') renderChatList();
+        
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (btn.dataset.target) showView(btn.dataset.target);
+        });
+    });
+
+    // --- Authentication ---
+    function updateAuthUI() {
+        if (currentUser) {
+            document.getElementById('userInfo').style.display = 'flex';
+            document.getElementById('userDisplay').textContent = currentUser.username;
+            document.getElementById('mainTabs').style.display = 'flex';
+            showView('home');
+        } else {
+            document.getElementById('userInfo').style.display = 'none';
+            document.getElementById('mainTabs').style.display = 'none';
+            showView('login-view');
+        }
+    }
+
+    document.getElementById('signupBtn').addEventListener('click', () => {
+        const id = document.getElementById('authId').value.trim();
+        const pw = document.getElementById('authPw').value.trim();
+        if(!id || !pw) return alert('아이디와 비밀번호를 입력해주세요.');
+        if(users.find(u => u.username === id)) return alert('이미 존재하는 아이디입니다.');
+        
+        users.push({ username: id, password: pw });
+        saveUsers();
+        alert('회원가입이 완료되었습니다. 로그인해주세요.');
+    });
+
+    document.getElementById('loginBtn').addEventListener('click', () => {
+        const id = document.getElementById('authId').value.trim();
+        const pw = document.getElementById('authPw').value.trim();
+        if(!id || !pw) return alert('아이디와 비밀번호를 입력해주세요.');
+        
+        const user = users.find(u => u.username === id && u.password === pw);
+        if(user) {
+            currentUser = { username: id };
+            saveCurrentUser();
+            document.getElementById('authId').value = '';
+            document.getElementById('authPw').value = '';
+            updateAuthUI();
+        } else {
+            alert('아이디 또는 비밀번호가 일치하지 않습니다.');
+        }
+    });
+
+    window.logout = function() {
+        currentUser = null;
+        saveCurrentUser();
+        updateAuthUI();
+    };
+
+    // --- Book Lists Rendering ---
+    function formatPrice(price) { return price.toLocaleString() + '원'; }
+
+    function createBookCard(b, isMySalesView) {
+        const div = document.createElement('div');
+        div.className = 'card';
+        if (!isMySalesView) div.onclick = () => openDetail(b.id);
+
+        let extraControls = '';
+        if (isMySalesView) {
+            extraControls = `
+                <div class="my-sales-controls">
+                    <select onchange="updateBookStatus('${b.id}', this.value)">
+                        <option value="판매중" ${b.status === '판매중' ? 'selected' : ''}>판매중</option>
+                        <option value="거래중" ${b.status === '거래중' ? 'selected' : ''}>거래중</option>
+                        <option value="판매완료" ${b.status === '판매완료' ? 'selected' : ''}>판매완료</option>
+                    </select>
+                </div>
+            `;
+        }
+
+        div.innerHTML = `
+            <div class="card-header">
+                <div class="card-title">${b.title}</div>
+                <div class="status-badge status-${b.status}">${b.status}</div>
+            </div>
+            <div class="card-meta">
+                <span>🏢 ${b.college}</span>
+                <span style="color:#ccc">|</span>
+                <span class="badge badge-${b.condition}">상태: ${b.condition}</span>
+            </div>
+            <div class="card-price">${formatPrice(b.price)}</div>
+            <div class="card-meta" style="margin-top: 12px; color: var(--text-dark);">
+                📍 ${b.location} &nbsp;|&nbsp; 👤 ${b.sellerId}
+            </div>
+            ${extraControls}
+        `;
+        return div;
+    }
+
+    function renderGlobalList() {
+        if(!currentUser) return;
+        const search = document.getElementById('searchInput').value.toLowerCase().trim();
+        const college = document.getElementById('filterCollege').value;
+        const condition = document.getElementById('filterCondition').value;
+        const listEl = document.getElementById('globalBookList');
+        listEl.innerHTML = '';
+        
+        const filtered = books.filter(b => {
+            if (b.status === '판매완료') return false;
+            if (search && !b.title.toLowerCase().includes(search)) return false;
+            if (college && b.college !== college) return false;
+            if (condition && b.condition !== condition) return false;
+            return true;
+        }).sort((a,b) => b.time - a.time);
+        
+        if (filtered.length === 0) {
+            listEl.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📚</div><div>조건에 맞는 책이 없습니다.</div></div>`;
+            return;
+        }
+        filtered.forEach(b => listEl.appendChild(createBookCard(b, false)));
+    }
+
+    function renderMyList() {
+        if(!currentUser) return;
+        const listEl = document.getElementById('myBookList');
+        listEl.innerHTML = '';
+        const myBooks = books.filter(b => b.sellerId === currentUser.username).sort((a,b) => b.time - a.time);
+        
+        if (myBooks.length === 0) {
+            listEl.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📝</div><div>등록한 판매 내역이 없습니다.</div></div>`;
+            return;
+        }
+        myBooks.forEach(b => listEl.appendChild(createBookCard(b, true)));
+    }
+
+    window.updateBookStatus = function(id, newStatus) {
+        const book = books.find(b => b.id === id);
+        if (book) {
+            book.status = newStatus;
+            saveBooks();
+            if (document.getElementById('my-sales').classList.contains('active')) renderMyList();
+            if (document.getElementById('chat-room').classList.contains('active')) renderChatMessages(); // update status badge in chat
+        }
+    };
+
+    // --- Search & Filter Events ---
+    document.getElementById('searchInput').addEventListener('input', renderGlobalList);
+    document.getElementById('filterCollege').addEventListener('change', renderGlobalList);
+    document.getElementById('filterCondition').addEventListener('change', renderGlobalList);
+
+    // --- Book Registration ---
+    document.getElementById('registerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('regTitle').value.trim();
+        const college = document.getElementById('regCollege').value;
+        const price = parseInt(document.getElementById('regPrice').value, 10);
+        const condition = document.querySelector('input[name="regCondition"]:checked').value;
+        const location = document.getElementById('regLocation').value.trim();
+        
+        if (!title || isNaN(price) || price < 0) return alert("올바른 정보를 입력해주세요");
+        
+        books.push({
+            id: 'b' + Date.now(), title, college, price, condition, location,
+            status: '판매중', sellerId: currentUser.username, time: Date.now()
+        });
+        saveBooks();
+        
+        e.target.reset();
+        document.getElementById('cond_h').checked = true;
+        showView('home');
+    });
+
+    // --- Detail View ---
+    function openDetail(id) {
+        const b = books.find(b => b.id === id);
+        if(!b) return;
+        
+        const isMine = b.sellerId === currentUser.username;
+        const content = document.getElementById('bookDetailContent');
+        
+        let actionArea = '';
+        if (b.status === '판매중' && !isMine) {
+            actionArea = `<button class="btn btn-primary" style="margin-top:24px; font-size:1.1em;" onclick="startChat('${b.id}')">💬 채팅하기</button>`;
+        } else if (isMine) {
+            actionArea = `<div style="text-align:center; padding: 20px; color: var(--text-gray); margin-top:20px; background: var(--secondary); border-radius: 12px;">내가 등록한 책입니다.</div>`;
+        } else {
+            actionArea = `<div style="text-align:center; padding: 20px; color: var(--text-gray); margin-top:20px; background: var(--secondary); border-radius: 12px;">현재 거래할 수 없는 상태입니다.</div>`;
+        }
+
+        content.innerHTML = `
+            <div class="detail-content">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 20px;">
+                    <h3 style="font-size:1.3em; font-weight:800; line-height: 1.4; color: var(--text-dark);">${b.title}</h3>
+                    <div class="status-badge status-${b.status}" style="font-size: 0.85em;">${b.status}</div>
+                </div>
+                <div class="card-price" style="font-size: 1.5em; margin-bottom: 24px;">${formatPrice(b.price)}</div>
+                
+                <div class="detail-row"><div class="detail-label">판매자</div><div class="detail-value">👤 ${b.sellerId}</div></div>
+                <div class="detail-row"><div class="detail-label">단과대</div><div class="detail-value">${b.college}</div></div>
+                <div class="detail-row"><div class="detail-label">책 상태</div><div class="detail-value"><span class="badge badge-${b.condition}">${b.condition}</span></div></div>
+                <div class="detail-row"><div class="detail-label">희망 장소</div><div class="detail-value">${b.location}</div></div>
+            </div>
+            ${actionArea}
+        `;
+        
+        views.forEach(v => v.classList.remove('active'));
+        document.getElementById('book-detail').classList.add('active');
+        window.scrollTo(0,0);
+    }
+    
+    document.getElementById('backToHomeBtn').addEventListener('click', () => showView('home'));
+
+    // --- Chat System ---
+    let currentChatId = null;
+
+    window.startChat = function(bookId) {
+        const book = books.find(b => b.id === bookId);
+        if(!book) return;
+        
+        // Find existing chat
+        let chat = chats.find(c => c.bookId === bookId && c.buyerId === currentUser.username && c.sellerId === book.sellerId);
+        if(!chat) {
+            chat = {
+                id: 'c' + Date.now(),
+                bookId: book.id,
+                buyerId: currentUser.username,
+                sellerId: book.sellerId,
+                messages: []
+            };
+            chats.push(chat);
+            saveChats();
+        }
+        openChatRoom(chat.id);
+    };
+
+    function renderChatList() {
+        if(!currentUser) return;
+        const container = document.getElementById('chatRoomsContainer');
+        container.innerHTML = '';
+        
+        const myChats = chats.filter(c => c.buyerId === currentUser.username || c.sellerId === currentUser.username);
+        
+        if(myChats.length === 0) {
+            container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">💬</div><div>진행 중인 채팅이 없습니다.</div></div>`;
+            return;
+        }
+
+        // Sort by latest message
+        myChats.sort((a,b) => {
+            const timeA = a.messages.length > 0 ? a.messages[a.messages.length-1].time : 0;
+            const timeB = b.messages.length > 0 ? b.messages[b.messages.length-1].time : 0;
+            return timeB - timeA;
+        });
+
+        myChats.forEach(c => {
+            const book = books.find(b => b.id === c.bookId);
+            if(!book) return;
+            const otherUser = c.sellerId === currentUser.username ? c.buyerId : c.sellerId;
+            const lastMsg = c.messages.length > 0 ? c.messages[c.messages.length-1].text : '메시지가 없습니다.';
+            
+            const div = document.createElement('div');
+            div.className = 'chat-list-item';
+            div.onclick = () => openChatRoom(c.id);
+            div.innerHTML = `
+                <div class="chat-avatar">👤</div>
+                <div class="chat-info">
+                    <div class="chat-title">${otherUser} <span style="font-size:0.8em; color:var(--text-gray); font-weight:normal;">- ${book.title}</span></div>
+                    <div class="chat-preview">${lastMsg}</div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function openChatRoom(chatId) {
+        currentChatId = chatId;
+        renderChatMessages();
+        
+        views.forEach(v => v.classList.remove('active'));
+        document.getElementById('chat-room').classList.add('active');
+    }
+
+    function renderChatMessages() {
+        const chat = chats.find(c => c.id === currentChatId);
+        if(!chat) return;
+        const book = books.find(b => b.id === chat.bookId);
+        if(!book) return;
+        
+        const otherUser = chat.sellerId === currentUser.username ? chat.buyerId : chat.sellerId;
+        
+        // Update Header
+        document.getElementById('chatRoomTitle').textContent = otherUser;
+        document.getElementById('chatRoomSubtitle').textContent = book.title;
+        
+        const controls = document.getElementById('chatSellerControls');
+        if (book.sellerId === currentUser.username) {
+            controls.innerHTML = `
+                <select style="padding:4px 8px; border-radius:6px; font-size:0.8em; border:1px solid var(--border); background:var(--secondary);" onchange="updateBookStatus('${book.id}', this.value)">
+                    <option value="판매중" ${book.status === '판매중' ? 'selected' : ''}>판매중</option>
+                    <option value="거래중" ${book.status === '거래중' ? 'selected' : ''}>거래중</option>
+                    <option value="판매완료" ${book.status === '판매완료' ? 'selected' : ''}>판매완료</option>
+                </select>
+            `;
+        } else {
+            controls.innerHTML = `<span class="status-badge status-${book.status}">${book.status}</span>`;
+        }
+
+        const msgContainer = document.getElementById('chatMessages');
+        msgContainer.innerHTML = '';
+        
+        chat.messages.forEach(m => {
+            const isMe = m.senderId === currentUser.username;
+            const d = new Date(m.time);
+            const timeStr = `${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
+            
+            const div = document.createElement('div');
+            div.className = `bubble ${isMe ? 'bubble-me' : 'bubble-other'}`;
+            div.innerHTML = `
+                <div>${m.text}</div>
+                <div class="chat-time">${timeStr}</div>
+            `;
+            msgContainer.appendChild(div);
+        });
+        
+        // Scroll to bottom
+        setTimeout(() => msgContainer.scrollTop = msgContainer.scrollHeight, 10);
+    }
+
+    document.getElementById('backToChatListBtn').addEventListener('click', () => showView('chat-list'));
+
+    function sendChatMessage() {
+        if(!currentChatId || !currentUser) return;
+        const input = document.getElementById('chatInput');
+        const text = input.value.trim();
+        if(!text) return;
+        
+        const chat = chats.find(c => c.id === currentChatId);
+        if(chat) {
+            chat.messages.push({
+                senderId: currentUser.username,
+                text: text,
+                time: Date.now()
+            });
+            saveChats();
+            input.value = '';
+            renderChatMessages();
+        }
+    }
+
+    document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
+    document.getElementById('chatInput').addEventListener('keypress', (e) => {
+        if(e.key === 'Enter') sendChatMessage();
+    });
+
+    // --- Init ---
+    updateAuthUI();
+
+</script>
+
+</body>
+</html>
